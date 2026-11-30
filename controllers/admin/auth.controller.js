@@ -4,7 +4,6 @@ import { Admin } from '../../models/admin.model.js';
 import { Otp } from '../../models/otp.model.js';
 import jwt from 'jsonwebtoken';
 import { createAuditLog, AuditActionTypes } from '../../utils/auditLogger.js';
-import { sendWhatsAppMessage } from '../../utils/sendWhatsApp.js';
 import bcrypt from 'bcrypt';
 
 import sendEmail from '../../utils/sendEmail.js';
@@ -69,64 +68,7 @@ const register = async (req, res) => {
   }
 };
 
-// const sendLoginOTP = async (req, res) => {
-//   const { adminId } = req.body;
 
-//   if (!adminId) {
-//     return res.status(400).json({ message: "Admin ID is required" });
-//   }
-
-//   try {
-//     // Find admin by adminId
-//     const admin = await Admin.findOne({ adminId });
-//     if (!admin) {
-//       return res.status(404).json({ message: "Admin account not found" });
-//     }
-
-//     // Generate 6-digit OTP
-//     const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    
-//     // Set OTP expiry (5 minutes from now)
-//     const otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
-
-//     // Save OTP record
-//     await Otp.findOneAndUpdate(
-//       { email: admin.email },
-//       { 
-//         code: otp, 
-//         expires: otpExpiry, 
-//         verified: false, 
-//         purpose: 'admin_login' 
-//       },
-//       { upsert: true }
-//     );
-
-//     // Send OTP via WhatsApp only
-//     if (admin.contactNumber) {
-//       try {
-//         await sendWhatsAppMessage(
-//           admin.contactNumber, 
-//           `Hello Admin,\n\nYour OTP for admin panel login is: *${otp}*\n\nValid for 5 minutes.\n\n– Hostel Management System`
-//         );
-//       } catch (whatsappError) {
-//         console.error("WhatsApp sending error:", whatsappError);
-//         return res.status(500).json({ message: "Failed to send OTP via WhatsApp" });
-//       }
-//     } else {
-//       return res.status(400).json({ message: "Admin contact number not found" });
-//     }
-
-//     return res.json({
-//       message: 'OTP sent successfully to your WhatsApp',
-//       contactNumber: admin.contactNumber.replace(/(\d{2})(\d+)(\d{4})/, '$1****$3'), // Mask number
-//       expiresIn: '5 minutes'
-//     });
-
-//   } catch (err) {
-//     console.error("Error sending admin login OTP:", err);
-//     return res.status(500).json({ message: "Error sending OTP" });
-//   }
-// };
 
 const sendLoginOTP = async (req, res) => {
   const { adminId } = req.body;
@@ -201,23 +143,10 @@ const sendLoginOTP = async (req, res) => {
       return res.status(500).json({ message: "Failed to send OTP via Email" });
     }
 
-    /* ---------- SEND WHATSAPP OTP ---------- */
-    if (admin.contactNumber) {
-      try {
-        await sendWhatsAppMessage(
-          admin.contactNumber,
-          `Hello Admin,\n\nYour OTP for admin panel login is: *${otp}*\n\nValid for 5 minutes.\n\n– Hostel Management System`
-        );
-      } catch (whatsappError) {
-        console.error("WhatsApp sending error:", whatsappError);
-        return res.status(500).json({ message: "Failed to send OTP via WhatsApp" });
-      }
-    }
-
     return res.json({
-      message: "OTP sent successfully via Email and WhatsApp",
+      message: "OTP sent successfully to your email",
       email: admin.email,
-      contactNumber: admin.contactNumber.replace(/(\d{2})(\d+)(\d{4})/, '$1****$3'),
+      contactNumber: admin.contactNumber ? admin.contactNumber.replace(/(\d{2})(\d+)(\d{4})/, '$1****$3') : null,
       expiresIn: "5 minutes"
     });
 
@@ -374,8 +303,8 @@ const forgotPassword = async (req, res) => {
       return res.status(400).json({ message: "Admin ID not recognized" });
     }
 
-    if (!admin.contactNumber) {
-      return res.status(400).json({ message: "No contact number on file" });
+    if (!admin.email) {
+      return res.status(400).json({ message: "No email address found for this admin" });
     }
 
     const otp = String(Math.floor(100000 + Math.random() * 900000));
@@ -387,20 +316,31 @@ const forgotPassword = async (req, res) => {
       { upsert: true }
     );
 
-    // Send OTP via WhatsApp
+    // Send OTP via Email
     try {
-      await sendWhatsAppMessage(
-        admin.contactNumber,
-        `Hello Admin,\n\nYour password reset OTP is: *${otp}*\n\nValid for 10 minutes.\n\n– Hostel Management System`
-      );
-    } catch (whatsappError) {
-      console.error("WhatsApp sending error:", whatsappError);
-      return res.status(500).json({ message: "Failed to send OTP via WhatsApp" });
+      await sendEmail({
+        to: admin.email,
+        subject: "Password Reset OTP - KGF Hostel Admin",
+        useKGFLayout: true,
+        html: `
+              <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; color: #0066cc; text-transform: uppercase; letter-spacing: 1px;">Admin Security</p>
+              <h2 style="margin: 0 0 20px; font-size: 24px; color: #0f172a; font-weight: 700;">Password Reset Request</h2>
+              <p style="margin: 0 0 25px; font-size: 15px; color: #475569; line-height: 1.6;">
+                Use the following 6-digit OTP code to reset your admin account password. This code is valid for <strong>10 minutes</strong>.
+              </p>
+              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0066cc; border-radius: 6px; padding: 20px; text-align: center; margin-bottom: 25px;">
+                <span style="font-size: 32px; font-weight: 800; letter-spacing: 6px; color: #0066cc;">${otp}</span>
+              </div>
+        `
+      });
+    } catch (mailError) {
+      console.error("Email sending error:", mailError);
+      return res.status(500).json({ message: "Failed to send OTP via Email" });
     }
 
     return res.json({ 
-      message: "OTP sent to your WhatsApp",
-      contactNumber: admin.contactNumber.replace(/(\d{2})(\d+)(\d{4})/, '$1****$3')
+      message: "OTP sent to your email",
+      email: admin.email.replace(/(.{2})(.*)(@.*)/, '$1***$3')
     });
   } catch (err) {
     console.error("Forgot password error:", err);

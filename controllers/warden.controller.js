@@ -16,7 +16,6 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 import mongoose from "mongoose";
-import { sendWhatsAppMessage } from "../utils/sendWhatsApp.js";
 import { sendBulkNotifications, sendNotification } from '../utils/sendNotification.js';
 import { Fee } from '../models/fee.model.js';
 import { Parent } from '../models/parent.model.js';
@@ -51,9 +50,6 @@ const sendLoginOTP = async (req, res) => {
       { code: otp, expires: otpExpiry, verified: false, purpose: 'warden_login' },
       { upsert: true }
     );
-    if (warden.contactNumber) {
-      await sendWhatsAppMessage(warden.contactNumber, `Hello ${warden.firstName},\n\nYour OTP for warden panel login is: *${otp}*\n\nValid for 5 minutes.\n\n– Hostel Management System`);
-    }
     
     // 📧 Send OTP via Email
     try {

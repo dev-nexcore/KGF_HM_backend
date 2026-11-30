@@ -16,7 +16,6 @@ import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
 import razorpay from '../config/razorpay.config.js';
-import { sendWhatsAppMessage } from "../utils/sendWhatsApp.js";
 import Tesseract from 'tesseract.js';
 
 
@@ -134,16 +133,8 @@ const sendLoginOTP = async (req, res) => {
       console.error("Email sending error:", mailError);
     }
 
-    // 📱 Send OTP via WhatsApp
-    if (parent.contactNumber) {
-      await sendWhatsAppMessage(
-        parent.contactNumber,
-        `Hello ${parent.firstName},\n\nYour OTP for parent login is: *${otp}* \n\nValid for 5 minutes.\n\n– Hostel Admin`
-      );
-    }
-
     return res.json({
-      message: 'OTP sent successfully via Email & WhatsApp',
+      message: 'OTP sent successfully via Email',
       email: parent.email.replace(/(.{2})(.*)(@.*)/, '$1***$3'),
       expiresIn: '5 minutes'
     });

@@ -131,7 +131,7 @@
 // // 1. Visit https://kokanglobal.org/student
 // // 2. Enter your student ID: ${studentId}
 // // 3. Click "Send OTP" button
-// // 4. Check your Email or Whatsapp for the 6-digit OTP code
+// // 4. Check your Email for the 6-digit OTP code
 // // 5. Enter the OTP to access your parent panel
 
 // // The OTP will be valid for 5 minutes each time you request it.
@@ -453,7 +453,7 @@
 // 1. Visit https://kokanglobal.org/student
 // 2. Enter your student ID: ${studentId}
 // 3. Click "Send OTP" button
-// 4. Check your Email or Whatsapp for the 6-digit OTP code
+// 4. Check your Email for the 6-digit OTP code
 // 5. Enter the OTP to access your student panel
 
 // The OTP will be valid for 5 minutes each time you request it.
@@ -1414,7 +1414,7 @@ How to Login:
 1. Visit https://kokanglobal.org/student
 2. Enter your student ID: ${studentId}
 3. Click "Send OTP" button
-4. Check your Email or Whatsapp for the 6-digit OTP code
+4. Check your Email for the 6-digit OTP code
 5. Enter the OTP to access your student panel
 
 The OTP will be valid for 5 minutes each time you request it.

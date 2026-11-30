@@ -1361,7 +1361,6 @@ import { Inspection } from '../models/inspection.model.js';
 import { Inventory } from '../models/inventory.model.js';
 import { Notification } from '../models/notification.model.js';
 import { getDistanceKm, uploadSelfie } from '../utils/wasabiUpload.js';
-import { sendWhatsAppMessage } from '../utils/sendWhatsApp.js';
 import sendEmail, { transporter } from "../utils/sendEmail.js";
 
 
@@ -1464,16 +1463,8 @@ const generateRefreshToken = async student => {
       console.error("Email sending error:", mailError);
     }
 
-    // WhatsApp
-    if (student.contactNumber) {
-      await sendWhatsAppMessage(
-        student.contactNumber,
-        `Hello ${student.firstName},\n\nYour OTP for student login is: *${otp}*.\nValid for 5 minutes.\n\n– Hostel Admin`
-      );
-    }
-
     return res.json({
-      message: "OTP sent successfully via Email & WhatsApp",
+      message: "OTP sent successfully via Email",
      
       email: student.email.replace(/(.{2})(.*)(@.*)/, "$1***$3"),
       expiresIn: "5 minutes",
@@ -1556,15 +1547,7 @@ It expires in 10 minutes.
 – Hostel Admin`,
     });
 
-    // WhatsApp
-    if (student.contactNumber) {
-      await sendWhatsAppMessage(
-        student.contactNumber,
-        `Hello ${student.firstName},\n\nYour OTP for password reset is: *${otp}*.\nValid for 10 minutes.\n\n– Hostel Admin`
-      );
-    }
-
-    return res.json({ message: "OTP sent via Email & WhatsApp" });
+    return res.json({ message: "OTP sent via Email" });
   } catch (err) {
     console.error("Forgot password error:", err);
     return res.status(500).json({ message: "Server error during OTP generation." });
@@ -1615,14 +1598,6 @@ const PASSWORD_REGEX = /^(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
     student.password = newPassword;
     await student.save();
     await Otp.deleteOne({ _id: otpDoc._id });
-
-    // WhatsApp notification
-    if (student.contactNumber) {
-      await sendWhatsAppMessage(
-        student.contactNumber,
-        `Hello ${student.firstName},\n\nYour password has been successfully reset.\n\n– Hostel Admin`
-      );
-    }
 
     return res.json({ message: "Password reset successfully" });
   } catch (err) {
