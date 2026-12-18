@@ -1705,7 +1705,8 @@ const getStudentDocument = async (req, res) => {
 
 // Submit offline / QR Code / Cash payment details
 const submitPaymentDetails = async (req, res) => {
-  const { invoiceId, paymentMethod, transactionId, notes } = req.body;
+  const { paymentMethod, transactionId, notes } = req.body;
+  const invoiceId = req.body.invoiceId || req.body.feeId;
   const screenshotFile = req.file; // uploaded via multer
 
   try {
