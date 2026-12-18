@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import nodemailer from 'nodemailer';
 import { Student } from '../../models/student.model.js';
+import { Parent } from '../../models/parent.model.js';
 import { Warden } from '../../models/warden.model.js';
 import Tesseract from 'tesseract.js';
 import { Staff } from '../../models/staff.model.js';
@@ -10,6 +11,7 @@ import { ManagementInvoice } from '../../models/managementInvoice.model.js';
 import { StaffSalary } from '../../models/staffSalary.model.js';
 import { Refund } from '../../models/refund.model.js';
 import { sendBulkNotifications, sendNotification } from '../../utils/sendNotification.js';
+import sendEmail from '../../utils/sendEmail.js';
 import razorpay from '../../config/razorpay.config.js';
 import crypto from 'crypto';
 
@@ -66,12 +68,74 @@ const generateStudentInvoice = async (req, res) => {
 
     await newInvoice.save();
 
+    const formattedDueDate = dueDate ? new Date(dueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A';
+    const formattedAmount = finalAmount.toLocaleString('en-IN');
+
+    // Send in-app notification (for Student & Parent portals)
+    try {
+      await sendNotification({
+        studentId: student._id,
+        message: `New hostel bill (${invoiceNumber}) of ₹${formattedAmount} generated. Due Date: ${formattedDueDate}.`,
+        type: 'fee',
+        link: '/make-payment'
+      });
+    } catch (notifErr) {
+      console.error("Notification creation error:", notifErr);
+    }
+
+    // Send email notification to Student and Parent
+    try {
+      const parent = await Parent.findOne({ studentId: student.studentId });
+      const recipients = [student.email, parent?.email].filter(Boolean);
+      const uniqueRecipients = [...new Set(recipients)];
+
+      const emailHtml = `
+        <p style="margin: 0 0 10px; font-size: 11px; font-weight: 700; color: #0066cc; text-transform: uppercase; letter-spacing: 1px;">Fee Invoice Generated</p>
+        <h2 style="margin: 0 0 16px; font-size: 22px; color: #0f172a; font-weight: 700;">New Bill: ${invoiceNumber}</h2>
+        <p style="margin: 0 0 20px; font-size: 15px; color: #475569; line-height: 1.6;">
+          A new fee invoice has been generated for <strong>${student.firstName} ${student.lastName}</strong> (${student.studentId}).
+        </p>
+        <div style="border: 1px solid #e2e8f0; border-left: 4px solid #0066cc; border-radius: 6px; padding: 20px; margin-bottom: 20px; background-color: #f8fafc;">
+          <table width="100%" border="0" cellspacing="0" cellpadding="0">
+            <tr>
+              <td style="padding: 6px 0; font-size: 14px; color: #64748b;">Invoice Number</td>
+              <td style="padding: 6px 0; font-size: 14px; font-weight: 700; text-align: right; color: #0f172a;">${invoiceNumber}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; font-size: 14px; color: #64748b;">Total Amount</td>
+              <td style="padding: 6px 0; font-size: 16px; font-weight: 800; text-align: right; color: #0066cc;">₹${formattedAmount}</td>
+            </tr>
+            <tr>
+              <td style="padding: 6px 0; font-size: 14px; color: #64748b;">Due Date</td>
+              <td style="padding: 6px 0; font-size: 14px; font-weight: 700; text-align: right; color: #dc2626;">${formattedDueDate}</td>
+            </tr>
+          </table>
+        </div>
+        <p style="margin: 0; font-size: 13px; color: #475569;">
+          Please log in to the Student or Parent Portal to view details and complete the payment before the due date.
+        </p>
+      `;
+
+      await Promise.all(
+        uniqueRecipients.map((recipientEmail) =>
+          sendEmail({
+            to: recipientEmail,
+            subject: `New Hostel Bill Generated (${invoiceNumber}) - ₹${formattedAmount}`,
+            useKGFLayout: true,
+            html: emailHtml
+          }).catch((e) => console.error(`Invoice email failed for ${recipientEmail}:`, e.message))
+        )
+      );
+    } catch (emailErr) {
+      console.error("Error sending invoice emails:", emailErr);
+    }
+
     // Create audit log
     await createAuditLog({
       adminId: req.admin?._id,
       adminName: req.admin?.adminId || 'System',
       actionType: 'Invoice Generated',
-      description: `Generated invoice ${invoiceNumber} for ${student.firstName} ${student.lastName} - ₹${amount}`,
+      description: `Generated invoice ${invoiceNumber} for ${student.firstName} ${student.lastName} - ₹${finalAmount}`,
       targetType: 'Invoice',
       targetId: invoiceNumber,
       targetName: `${student.firstName} ${student.lastName} - ${invoiceType}`
@@ -82,7 +146,7 @@ const generateStudentInvoice = async (req, res) => {
       invoice: {
         invoiceNumber,
         studentName: `${student.firstName} ${student.lastName}`,
-        amount,
+        amount: finalAmount,
         dueDate,
         status: 'pending'
       }
